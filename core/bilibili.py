@@ -41,7 +41,6 @@ _QR_POLL_URL = f"{BILIBILI_PASSPORT_ORIGIN}/x/passport-login/web/qrcode/poll"
 _WBI_KEY_TTL_SECONDS = 10 * 60
 _QR_SESSION_TTL_SECONDS = 180
 _WBI_RETRY_CODES = frozenset({-403, -352})
-_TARGET_AUDIO_BANDWIDTH = 192_000
 
 # Bilibili's documented mixin permutation.  Keeping it as data makes the
 # signing algorithm below easy to audit and test independently.
@@ -502,11 +501,15 @@ class BilibiliClient:
         )
 
     async def resolve_audio(self, bvid: str, cid: int) -> ResolvedAudio:
-        """Resolve one Bilibili page to its preferred DASH audio stream.
+        """Resolve one Bilibili page to its highest-quality DASH audio stream.
 
-        Normal DASH audio is preferred at or below 192 kbps.  A single
-        progressive MP4 segment is retained as a narrow compatibility fallback
-        when Bilibili does not expose DASH audio for that page.
+        Bilibili returns every audio track the current account is allowed to
+        play, ordered arbitrarily.  The track with the highest ``bandwidth``
+        is selected without an artificial bitrate ceiling; in particular the
+        highest AAC track (stream id 30280) commonly reports slightly more
+        than 192 kbps, such as ~204 kbps.  A single progressive MP4 segment is
+        retained as a narrow compatibility fallback when Bilibili does not
+        expose DASH audio for that page.
         """
         normalized_bvid = _normalise_bvid(bvid)
         if cid <= 0:
@@ -815,16 +818,7 @@ class BilibiliClient:
     ) -> _DashAudioTrack | None:
         if not tracks:
             return None
-        below_target = [
-            track for track in tracks if track.bandwidth <= _TARGET_AUDIO_BANDWIDTH
-        ]
-        if below_target:
-            return max(
-                below_target, key=lambda track: (track.bandwidth, track.stream_id)
-            )
-        return min(
-            tracks, key=lambda track: (track.bandwidth or float("inf"), track.stream_id)
-        )
+        return max(tracks, key=lambda track: (track.bandwidth, track.stream_id))
 
     @staticmethod
     def _single_progressive_track(durl: Any) -> tuple[str, tuple[str, ...]] | None:

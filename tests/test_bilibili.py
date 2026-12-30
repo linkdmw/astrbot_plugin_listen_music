@@ -118,23 +118,24 @@ class FixtureBilibiliClient(BilibiliClient):
             "dash": {
                 "audio": [
                     {
-                        "id": 30280,
+                        "id": 30216,
                         "baseUrl": "https://cdn.example.test/low.m4s",
                         "backupUrl": ["https://backup.example.test/low.m4s"],
-                        "bandwidth": 128000,
-                        "mimeType": "audio/mp4",
-                    },
-                    {
-                        "id": 30216,
-                        "baseUrl": "https://cdn.example.test/high.m4s",
-                        "backupUrl": ["https://backup.example.test/high.m4s"],
-                        "bandwidth": 192000,
+                        "bandwidth": 43962,
                         "mimeType": "audio/mp4",
                     },
                     {
                         "id": 30232,
-                        "baseUrl": "https://cdn.example.test/too-high.m4s",
-                        "bandwidth": 256000,
+                        "baseUrl": "https://cdn.example.test/mid.m4s",
+                        "backupUrl": ["https://backup.example.test/mid.m4s"],
+                        "bandwidth": 102931,
+                        "mimeType": "audio/mp4",
+                    },
+                    {
+                        "id": 30280,
+                        "baseUrl": "https://cdn.example.test/high.m4s",
+                        "backupUrl": ["https://backup.example.test/high.m4s"],
+                        "bandwidth": 203786,
                         "mimeType": "audio/mp4",
                     },
                 ]
@@ -205,6 +206,39 @@ class BilibiliProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             audio.headers["Referer"], "https://www.bilibili.com/video/BV1fixture/"
         )
+
+    def test_dash_selection_picks_highest_bandwidth_above_192k(self) -> None:
+        tracks = BilibiliClient._dash_audio_tracks(
+            {
+                "audio": [
+                    {
+                        "id": 30232,
+                        "baseUrl": "https://cdn.example.test/mid.m4s",
+                        "bandwidth": 102931,
+                        "mimeType": "audio/mp4",
+                    },
+                    {
+                        "id": 30216,
+                        "baseUrl": "https://cdn.example.test/low.m4s",
+                        "bandwidth": 43962,
+                        "mimeType": "audio/mp4",
+                    },
+                    {
+                        "id": 30280,
+                        "baseUrl": "https://cdn.example.test/high.m4s",
+                        "bandwidth": 203786,
+                        "mimeType": "audio/mp4",
+                    },
+                ]
+            }
+        )
+
+        selected = BilibiliClient._select_dash_track(tracks)
+
+        self.assertIsNotNone(selected)
+        assert selected is not None
+        self.assertEqual(selected.stream_id, 30280)
+        self.assertEqual(selected.bandwidth, 203786)
 
     async def test_get_video_by_aid_uses_server_canonical_bvid(self) -> None:
         client = AidFixtureBilibiliClient()
