@@ -117,6 +117,7 @@ NeriPlayer 是本项目的历史参考，不是 Kotlin 代码或策略的移植�
 - 插件启动时，`MediaStore.reclaim_stale()` 在任何交付前清理上次异常退出留下的媒体目录。`MediaStore.prepare()` 为一次交付创建唯一的临时文件，并持有交付名额直到 `_send_delivery()` 的 `finally` 调用 `release()`；慢发送会排队，而不是积累待发送文件。插件停止时取消在途准备并清空媒体目录。没有缓存、共享下载或后台过期任务。
 - DASH 封装时，原始音频与 M4A 会短暂同时存在；两个 100 MiB 下载并发时，媒体目录峰值约为 `400 MiB`。这是传输期间的上界，发送后立即回收，不会随运行时间增长。
 - Telegram 直接用 `File` 交付 M4A，避免 `Record` 对应的 `sendVoice`/OGG 语音路径；`weixin_oc` 适配器也直接使用 `File`。其他平台仍优先语音，适配器明确报错时再回退文件。
+- `qq_voice_as_file` 配置开启时，`aiocqhttp` 直听也直接用 `File` 交付 M4A。QQ 语音条由 OneBot 协议端转成 24 kHz 单声道 SILK（约 25 kbps），属于平台格式上限，插件无法通过预处理提升；只能改为文件交付绕过。配置默认关闭，不改变默认语音条行为。
 - Bilibili 下载请求使用 Referer、UA 和受控的 Cookie 副本；备用 URL 仅是同一已选音频流的 CDN 备用地址，不能成为换歌机制。
 - DASH 音频解析直接选择 Bilibili 返回的带宽最高音轨，不设固定码率上限；B 站最高 AAC 音轨（id 30280）的 `bandwidth` 常略高于 192 kbps（约 200–204 kbps），不得按 192 kbps 阈值过滤。
 - Cookie 存在插件数据目录的 `accounts.json`，原子写入且权限为 `0600`。不保存播放历史、收藏或平台写操作。

@@ -4,5 +4,11 @@
     "type": "int",
     "default": 10,
     "hint": "用户使用 /搜索歌曲 后每页显示的候选数量，支持 1 到 48 条。"
+  },
+  "qq_voice_as_file": {
+    "description": "QQ 优先音质（发送音频文件）",
+    "type": "bool",
+    "default": false,
+    "hint": "开启后 QQ（aiocqhttp）不再发送会被协议端转成 24 kHz 单声道 SILK 的语音条，而是直接发送未重编码的 M4A 文件，保留 Bilibili 原始音质；代价是收到文件卡片而非语音条。关闭时仍按语音条发送。"
   }
 }

@@ -74,6 +74,11 @@ AIOCQHTTP_LOCAL_RECORD_TIMEOUT_SECONDS = 45.0
 # sendVoice, so send the prepared M4A as a File there to avoid the OGG/voice
 # delivery timeout path.
 _VOICE_AS_FILE_PLATFORMS = frozenset({"telegram", "weixin_oc"})
+# QQ voice messages are SILK: OneBot gateways (NapCat/LLOneBot) decode the
+# supplied audio to 24 kHz mono and re-encode it at roughly 25 kbps. The
+# resulting loss cannot be avoided inside a record segment, so QQ users may
+# opt into receiving the untouched M4A as a file instead.
+_QQ_VOICE_AS_FILE_CONFIG_KEY = "qq_voice_as_file"
 _CANONICAL_RECORDING_PREFERENCES = frozenset({"原版", "原唱", "original"})
 _CHINESE_SELECTION_POSITIONS = tuple("一二三四五六七八九十")
 _SELECTION_POSITION_MAP = {
@@ -1099,6 +1104,25 @@ class ListenMusicPlugin(Star):
     async def _bilibili_profile(self, cookies: dict[str, str]) -> Any:
         return await self._require_bilibili().profile_from_cookies(cookies)
 
+    def _voice_prefers_file(self, platform_name: str) -> bool:
+        """Avoid lossy adapter voice paths by delivering the M4A as a file.
+
+        Weixin_oc and Telegram always use a file. QQ keeps its SILK voice
+        segment by default for a familiar chat experience, but the Dashboard
+        can switch it to the untouched M4A file when audio quality matters.
+        """
+
+        if platform_name in _VOICE_AS_FILE_PLATFORMS:
+            return True
+        if platform_name != "aiocqhttp":
+            return False
+        config = getattr(self, "_config", None)
+        return (
+            config.get(_QQ_VOICE_AS_FILE_CONFIG_KEY, False) is True
+            if hasattr(config, "get")
+            else False
+        )
+
     async def _send_delivery(
         self,
         event: AstrMessageEvent,
@@ -1110,9 +1134,8 @@ class ListenMusicPlugin(Star):
         media = self._require_media()
         try:
             platform_name = event.get_platform_name()
-            if (
-                action is _DeliveryMode.VOICE
-                and platform_name not in _VOICE_AS_FILE_PLATFORMS
+            if action is _DeliveryMode.VOICE and not self._voice_prefers_file(
+                platform_name
             ):
                 if platform_name == "aiocqhttp":
                     if await self._send_aiocqhttp_local_record(

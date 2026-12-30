@@ -1571,6 +1571,63 @@ class MainContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(event.sent), 1)
         self.assertIsInstance(event.sent[0][0], listen_main.File)
 
+    def test_voice_prefers_file_only_for_opted_in_qq_and_file_platforms(self) -> None:
+        plugin = object.__new__(listen_main.ListenMusicPlugin)
+        self.assertFalse(plugin._voice_prefers_file("aiocqhttp"))
+        self.assertFalse(plugin._voice_prefers_file("unknown_adapter"))
+        self.assertTrue(plugin._voice_prefers_file("telegram"))
+        self.assertTrue(plugin._voice_prefers_file("weixin_oc"))
+
+        plugin._config = {"qq_voice_as_file": False}
+        self.assertFalse(plugin._voice_prefers_file("aiocqhttp"))
+        plugin._config = {"qq_voice_as_file": True}
+        self.assertTrue(plugin._voice_prefers_file("aiocqhttp"))
+
+    async def test_aiocqhttp_quality_mode_sends_m4a_file_without_voice_path(
+        self,
+    ) -> None:
+        released: list[object] = []
+        calls: list[dict[str, object]] = []
+
+        class FakeMedia:
+            async def release(self, media):
+                released.append(media)
+
+        class FakeBot:
+            async def send_group_msg(self, **kwargs):
+                calls.append(kwargs)
+
+        media_result = types.SimpleNamespace(
+            path=Path("/tmp/fixture.m4a"), filename="fixture.m4a"
+        )
+        plugin = object.__new__(listen_main.ListenMusicPlugin)
+        plugin._media = FakeMedia()
+        plugin._config = {"qq_voice_as_file": True}
+        event = _SendingEvent("chat-a", platform_name="aiocqhttp")
+        event.bot = FakeBot()
+        event.get_group_id = lambda: "437128666"
+        event.get_sender_id = lambda: "859897994"
+        event.get_self_id = lambda: "3075191043"
+        result = types.SimpleNamespace(media=media_result)
+        original = listen_main.Record.fromFileSystem
+
+        def record_must_not_be_created(_path):
+            raise AssertionError("quality mode must send a file, not a voice segment")
+
+        listen_main.Record.fromFileSystem = staticmethod(record_must_not_be_created)
+        try:
+            confirmed = await plugin._send_delivery(
+                event, result, listen_main._DeliveryMode.VOICE
+            )
+        finally:
+            listen_main.Record.fromFileSystem = staticmethod(original)
+
+        self.assertTrue(confirmed)
+        self.assertEqual(calls, [])
+        self.assertEqual(released, [media_result])
+        self.assertEqual(len(event.sent), 1)
+        self.assertIsInstance(event.sent[0][0], listen_main.File)
+
     def test_selection_parser_and_filter_share_one_grammar(self) -> None:
         expected = listen_main._DeliveryMode
         self.assertEqual(listen_main._parse_selection("第2首"), (2, expected.VOICE))

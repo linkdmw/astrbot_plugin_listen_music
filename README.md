@@ -79,6 +79,8 @@ https://github.com/57Darling02/astrbot_plugin_listen_music
 
 插件的标准配置页提供“搜索歌曲每页显示数量”，默认值为 10，可设置为 1 到 48。修改后，新的 `/搜索歌曲` 候选列表会按该数量分页。
 
+配置页还提供“QQ 优先音质（发送音频文件）”，默认关闭。QQ 语音条由 OneBot 协议端（NapCat 等）转成 24 kHz 单声道、约 25 kbps 的 SILK，音质上限远低于 Bilibili 音轨，这一步无法在插件侧优化。开启后 QQ（`aiocqhttp`）听歌直接发送未重编码的 M4A 文件，保留原始音质，代价是收到文件卡片而不是语音条；关闭时行为不变。
+
 插件页面位于 AstrBot WebUI 的“我想听歌！”。仅登录用户名与 AstrBot `dashboard.username` 一致的 Dashboard 主账号可以：
 
 - 查看 Bilibili 登录状态和 `ffmpeg` 健康状态。
@@ -102,7 +104,7 @@ https://github.com/57Darling02/astrbot_plugin_listen_music
 
 插件不保留播放历史、收藏或媒体缓存。DASH 封装期间原始音频和 M4A 会短暂同时存在；两个 100 MiB 文件下载并发时，临时空间通常需要约 400 MiB，宿主机应预留更多余量，发送后会回收。`100 MiB` 是插件上限，适配器自身的文件限制可能更低。
 
-Telegram 始终收到 M4A 文件，不再走 OGG/`sendVoice` 语音路径；`weixin_oc` 也直接收到同一首歌的音频文件。其他适配器优先发送语音，适配器明确报错后才回退为文件。
+Telegram 始终收到 M4A 文件，不再走 OGG/`sendVoice` 语音路径；`weixin_oc` 也直接收到同一首歌的音频文件。开启“QQ 优先音质”后 QQ 同样直接收到 M4A 文件；其他情况及未开启该配置时，适配器仍优先发送语音，明确报错后才回退为文件。
 
 ## 部署后验收
 
